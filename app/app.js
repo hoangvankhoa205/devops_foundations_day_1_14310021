@@ -7,4 +7,9 @@ app.get("/", (req, res) => {
   res.render("hello", {metrics: {synergy: "97.4%", powerpoint: "2 min", maturity: "Platinum+"}});
 });
 
-export default app;
+const port = process.env.PORT || 8080;
+app.listen(port, () => {
+  console.log(`Listening on port ${port}`);
+});
+
+// export default app;
