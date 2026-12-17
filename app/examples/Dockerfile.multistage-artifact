@@ -1,0 +1,24 @@
+# syntax=docker/dockerfile:1
+# Use case: one stage generates a file. The runtime image copies that file
+# and nothing else from the generator.
+#
+# Run from app/:
+#   docker build -f examples/Dockerfile.multistage-artifact -t vervium:artifact .
+#   docker run --rm --entrypoint cat vervium:artifact build.json
+
+FROM node:25.9.0-bookworm-slim AS generate
+WORKDIR /src
+COPY package.json ./
+RUN node --input-type=module -e "import fs from 'node:fs'; const pkg = JSON.parse(fs.readFileSync('package.json','utf8')); fs.mkdirSync('/out',{recursive:true}); fs.writeFileSync('/out/build.json', JSON.stringify({name:pkg.name,ok:true}));"
+
+FROM node:25.9.0-bookworm-slim AS runtime
+WORKDIR /usr/src/app
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev
+COPY app.js ./
+COPY views ./views
+COPY --from=generate /out/build.json ./build.json
+USER node
+EXPOSE 8080
+CMD ["npm", "start"]

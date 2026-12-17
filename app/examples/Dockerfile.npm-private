@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1
+# Example only. Builds when package.json depends on a private scoped package
+# and ~/.npmrc contains the registry token. Do not COPY that .npmrc into the image.
+#
+#   @your-org:registry=https://npm.pkg.github.com
+#   //npm.pkg.github.com/:_authToken=npm_your_token_here
+#
+#   docker build -f examples/Dockerfile.npm-private \
+#     --secret id=npmrc,src=$HOME/.npmrc \
+#     -t vervium:npm .
+
+FROM node:25.9.0-bookworm-slim AS base
+WORKDIR /usr/src/app
+COPY package.json package-lock.json ./
+
+FROM base AS deps
+# Mount the npmrc for this RUN only. npm reads /root/.npmrc while it runs as root.
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc \
+    --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev
+
+FROM base AS prod
+COPY --from=deps /usr/src/app/node_modules ./node_modules
+COPY *.js ./
+COPY views ./views
+USER node
+EXPOSE 8080
+CMD ["npm", "start"]

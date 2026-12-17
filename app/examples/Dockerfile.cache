@@ -1,0 +1,22 @@
+# syntax=docker/dockerfile:1
+# Cache-friendly install. Lockfiles are copied and installed before app code,
+# and the npm download cache survives a lockfile change.
+# .dockerignore in app/ already drops node_modules from the build context.
+#
+# Run from app/:
+#   docker build --progress=plain -f examples/Dockerfile.cache -t vervium:cache .
+# Build again with no edits: every step says CACHED.
+# Edit app.js and build again: npm ci stays CACHED, only the COPY app.js step reruns.
+# This reruns the install, but reuses downloaded packages:
+#   docker build --progress=plain --no-cache -f examples/Dockerfile.cache -t vervium:cache .
+
+FROM node:25.9.0-bookworm-slim
+WORKDIR /usr/src/app
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev
+COPY app.js ./
+COPY views ./views
+USER node
+EXPOSE 8080
+CMD ["npm", "start"]

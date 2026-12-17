@@ -1,0 +1,38 @@
+# syntax=docker/dockerfile:1
+# One file, two images. --target picks the stage named after AS.
+# prod is last, so a build without --target is the production image.
+# dev includes nodemon. prod installs with --omit=dev, so nodemon is absent.
+#
+# Run from app/:
+#   docker build -f examples/Dockerfile.multistage --target dev  -t vervium:dev  .
+#   docker build -f examples/Dockerfile.multistage --target prod -t vervium:prod .
+#   docker run --rm --entrypoint npm vervium:dev  ls nodemon --depth=0
+#   docker run --rm --entrypoint npm vervium:prod ls nodemon --depth=0
+
+FROM node:25.9.0-bookworm-slim AS base
+WORKDIR /usr/src/app
+COPY package.json package-lock.json ./
+
+FROM base AS deps
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev
+
+FROM base AS deps-dev
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci
+
+FROM base AS dev
+COPY --from=deps-dev /usr/src/app/node_modules ./node_modules
+COPY app.js ./
+COPY views ./views
+USER node
+EXPOSE 8080
+CMD ["npm", "run", "dev"]
+
+FROM base AS prod
+COPY --from=deps /usr/src/app/node_modules ./node_modules
+COPY app.js ./
+COPY views ./views
+USER node
+EXPOSE 8080
+CMD ["npm", "start"]

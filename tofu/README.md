@@ -50,13 +50,13 @@ tofu destroy
 
 ### 1. How the app runs
 
-- `app/app.js` builds the Express app and `app/server.js` runs it in cluster mode, with one worker per CPU core.
+- `app/app.js` is the Express app. `npm start` runs it and listens on port 8080.
 - `app/install-dependencies.sh` installs mise, Node (version from `app/.mise.toml`) and the npm packages.
 - `app/vervium-cloud-ai.service` is a systemd unit. It runs the app as `app-user`, starts it on boot and restarts it if it crashes.
 
 Try it locally:
 ```sh
-cd app && npm install && npm start    # logs "Starting N workers"
+cd app && npm install && npm start    # logs "Listening on port 8080"
 curl localhost:8080
 ```
 

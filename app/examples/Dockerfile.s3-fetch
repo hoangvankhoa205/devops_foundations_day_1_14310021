@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1
+# Example only. Builds when s3://your-bucket/GeoLite2-City.mmdb exists and
+# ~/.aws/credentials can read it.
+#
+#   docker build -f examples/Dockerfile.s3-fetch \
+#     --secret id=aws,src=$HOME/.aws/credentials \
+#     -t vervium:s3 .
+
+FROM amazon/aws-cli AS fetch
+RUN --mount=type=secret,id=aws,target=/root/.aws/credentials \
+    aws s3 cp s3://your-bucket/GeoLite2-City.mmdb /tmp/GeoLite2-City.mmdb
+
+FROM node:25.9.0-bookworm-slim AS base
+WORKDIR /usr/src/app
+COPY package.json package-lock.json ./
+
+FROM base AS deps
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev
+
+FROM base AS prod
+COPY --from=deps /usr/src/app/node_modules ./node_modules
+COPY --from=fetch /tmp/GeoLite2-City.mmdb ./data/GeoLite2-City.mmdb
+COPY *.js ./
+COPY views ./views
+USER node
+EXPOSE 8080
+CMD ["npm", "start"]

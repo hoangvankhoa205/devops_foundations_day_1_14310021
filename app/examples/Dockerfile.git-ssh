@@ -1,0 +1,29 @@
+# syntax=docker/dockerfile:1
+# Example only. Builds when a dependency is a private Git URL, for example
+# "billing": "git+ssh://git@github.com/your-org/billing.git#v1.2.0"
+# Load a key first: ssh-add -l
+#
+#   docker build -f examples/Dockerfile.git-ssh --ssh default -t vervium:git .
+
+FROM node:25.9.0-bookworm-slim AS base
+WORKDIR /usr/src/app
+COPY package.json package-lock.json ./
+
+FROM base AS deps
+# git and ssh are only needed to clone. This stage is not the final image.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git openssh-client \
+    && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p -m 0700 /root/.ssh \
+    && ssh-keyscan github.com >> /root/.ssh/known_hosts
+RUN --mount=type=ssh \
+    --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev
+
+FROM base AS prod
+COPY --from=deps /usr/src/app/node_modules ./node_modules
+COPY *.js ./
+COPY views ./views
+USER node
+EXPOSE 8080
+CMD ["npm", "start"]

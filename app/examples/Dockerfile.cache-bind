@@ -1,0 +1,22 @@
+# syntax=docker/dockerfile:1
+# Use case: the source tree is only needed to produce the files the image
+# runs. A bind mount never becomes a layer, so examples/, README, and the
+# systemd unit are not copied in.
+#
+# Run from app/:
+#   docker build -f examples/Dockerfile.cache-bind -t vervium:cache-bind .
+#   docker run --rm --entrypoint ls vervium:cache-bind
+#   docker run --rm --entrypoint ls vervium:cache-bind views
+
+FROM node:25.9.0-bookworm-slim
+WORKDIR /usr/src/app
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev
+RUN --mount=type=bind,source=.,target=/src \
+    cp /src/app.js ./app.js \
+    && mkdir -p views \
+    && cp -R /src/views/. ./views/
+USER node
+EXPOSE 8080
+CMD ["npm", "start"]

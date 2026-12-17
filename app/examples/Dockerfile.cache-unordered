@@ -1,0 +1,14 @@
+# syntax=docker/dockerfile:1
+# Slow on purpose. Copying the whole app before npm ci means any file change
+# reinstalls dependencies. Compare a second build with Dockerfile.cache.
+#
+# Run from app/:
+#   docker build --progress=plain -f examples/Dockerfile.cache-unordered -t vervium:cache-slow .
+
+FROM node:25.9.0-bookworm-slim
+WORKDIR /usr/src/app
+COPY . .
+RUN npm ci --omit=dev
+USER node
+EXPOSE 8080
+CMD ["npm", "start"]

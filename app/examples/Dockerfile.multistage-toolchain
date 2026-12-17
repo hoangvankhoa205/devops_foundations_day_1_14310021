@@ -1,0 +1,30 @@
+# syntax=docker/dockerfile:1
+# Use case: the build needs git (or a compiler). The running image does not.
+#
+# Run from app/:
+#   docker build -f examples/Dockerfile.multistage-toolchain --target build -t vervium:toolchain-build .
+#   docker build -f examples/Dockerfile.multistage-toolchain -t vervium:toolchain .
+#   docker run --rm --entrypoint git vervium:toolchain-build --version
+#   docker run --rm --entrypoint sh vervium:toolchain -c 'command -v git || echo no-git'
+
+FROM node:25.9.0-bookworm-slim AS build
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /usr/src/app
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev
+COPY app.js ./
+COPY views ./views
+RUN node --check app.js
+
+FROM node:25.9.0-bookworm-slim AS runtime
+WORKDIR /usr/src/app
+COPY --from=build /usr/src/app/node_modules ./node_modules
+COPY --from=build /usr/src/app/package.json /usr/src/app/package-lock.json ./
+COPY --from=build /usr/src/app/app.js ./
+COPY --from=build /usr/src/app/views ./views
+USER node
+EXPOSE 8080
+CMD ["npm", "start"]

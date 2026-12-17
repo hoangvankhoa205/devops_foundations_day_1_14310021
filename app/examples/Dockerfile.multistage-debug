@@ -1,0 +1,27 @@
+# syntax=docker/dockerfile:1
+# Use case: prod stays small. A debug target adds curl for poking a container.
+# prod is not the last stage, so pass --target prod to build it.
+#
+# Run from app/:
+#   docker build -f examples/Dockerfile.multistage-debug --target prod  -t vervium:debug-prod .
+#   docker build -f examples/Dockerfile.multistage-debug --target debug -t vervium:debug .
+#   docker run --rm --entrypoint sh vervium:debug-prod -c 'command -v curl || echo no-curl'
+#   docker run --rm --entrypoint curl vervium:debug --version
+
+FROM node:25.9.0-bookworm-slim AS prod
+WORKDIR /usr/src/app
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev
+COPY app.js ./
+COPY views ./views
+USER node
+EXPOSE 8080
+CMD ["npm", "start"]
+
+FROM prod AS debug
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+USER node

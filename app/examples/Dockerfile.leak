@@ -1,0 +1,4 @@
+# syntax=docker/dockerfile:1
+FROM alpine
+ARG API_KEY
+ENV API_KEY=$API_KEY

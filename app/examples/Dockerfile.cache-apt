@@ -1,0 +1,27 @@
+# syntax=docker/dockerfile:1
+# Use case: a native addon needs compilers. The .deb files stay in a cache
+# mount, so a later rebuild of this RUN does not download them again.
+# APT_MARK is only here to bust the layer on purpose.
+#
+# Run from app/:
+#   docker build --progress=plain -f examples/Dockerfile.cache-apt -t vervium:cache-apt .
+#   docker build --progress=plain -f examples/Dockerfile.cache-apt --build-arg APT_MARK=2 -t vervium:cache-apt .
+
+FROM node:25.9.0-bookworm-slim
+WORKDIR /usr/src/app
+ARG APT_MARK=1
+RUN rm -f /etc/apt/apt.conf.d/docker-clean \
+    && echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-cache
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update \
+    && apt-get install -y --no-install-recommends python3 make g++ \
+    && echo "$APT_MARK" > /usr/src/app/apt-mark
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev
+COPY app.js ./
+COPY views ./views
+USER node
+EXPOSE 8080
+CMD ["npm", "start"]
